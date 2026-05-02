@@ -79,7 +79,7 @@ public class Ventana extends JFrame {
 
         add(botones, BorderLayout.SOUTH);
 
-        // sucesos en la app
+        // procesos en la app
         btnGuardar.addActionListener(e -> guardar());
         btnListar.addActionListener(e -> listar());
         btnEliminar.addActionListener(e -> eliminar());
