@@ -9,4 +9,8 @@ public interface FuncionarioDAO {
     void actualizar(Funcionario f) throws Exception;
 
     void eliminar(int id) throws Exception;
+
+    Funcionario buscarPorCorreo(String correo);
+
+    Funcionario login(String correo, String password);
 }

@@ -1,27 +1,34 @@
-import java.awt.BorderLayout;
-import java.awt.GridLayout;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
-import java.util.HashMap;
+import java.awt.*;
+import java.sql.*;
+import java.util.*;
 import java.util.List;
-import java.util.Map;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
 public class Ventana extends JFrame {
 
-    private JTextField txtNombre, txtApellido, txtCorreo, txtTelefono;
-    private JComboBox<String> comboCargo, comboDepartamento;
+    private JTextField txtNombre, txtApellido, txtCorreo, txtTelefono, txtPassword;
+    private JComboBox<String> comboCargo, comboDepartamento, comboRol;
+
     private JTable tabla;
     private DefaultTableModel modelo;
+
     private FuncionarioDAO dao;
     private Connection conn;
+
+    private Funcionario usuarioLogueado;
+    private String token; // 🔐 TOKEN
 
     private Map<String, Integer> mapCargo = new HashMap<>();
     private Map<String, Integer> mapDepartamento = new HashMap<>();
 
-    public Ventana() {
+    private JButton btnGuardar, btnActualizar, btnEliminar, btnListar;
+
+    // 🔥 CONSTRUCTOR CORRECTO
+    public Ventana(Funcionario usuario, String token) {
+
+        this.usuarioLogueado = usuario;
+        this.token = token;
 
         setTitle("CRUD Funcionarios");
         setSize(750, 500);
@@ -35,13 +42,18 @@ public class Ventana extends JFrame {
             e.printStackTrace();
         }
 
-        // Formulario
-        JPanel panel = new JPanel(new GridLayout(6, 2));
+        // FORMULARIO
+        JPanel panel = new JPanel(new GridLayout(8, 2));
 
         txtNombre = new JTextField();
         txtApellido = new JTextField();
         txtCorreo = new JTextField();
         txtTelefono = new JTextField();
+        txtPassword = new JTextField();
+
+        comboRol = new JComboBox<>();
+        comboRol.addItem("administrador");
+        comboRol.addItem("docente");
 
         comboCargo = new JComboBox<>();
         comboDepartamento = new JComboBox<>();
@@ -52,10 +64,12 @@ public class Ventana extends JFrame {
         panel.add(new JLabel("Teléfono:")); panel.add(txtTelefono);
         panel.add(new JLabel("Cargo:")); panel.add(comboCargo);
         panel.add(new JLabel("Departamento:")); panel.add(comboDepartamento);
+        panel.add(new JLabel("Contraseña:")); panel.add(txtPassword);
+        panel.add(new JLabel("Rol:")); panel.add(comboRol);
 
         add(panel, BorderLayout.NORTH);
 
-        // Tabla
+        // TABLA
         modelo = new DefaultTableModel();
         modelo.addColumn("ID");
         modelo.addColumn("Nombre");
@@ -64,13 +78,13 @@ public class Ventana extends JFrame {
         tabla = new JTable(modelo);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
 
-        // Botones de la app
+        // BOTONES
         JPanel botones = new JPanel();
 
-        JButton btnGuardar = new JButton("Guardar");
-        JButton btnActualizar = new JButton("Actualizar");
-        JButton btnEliminar = new JButton("Eliminar");
-        JButton btnListar = new JButton("Listar");
+        btnGuardar = new JButton("Guardar");
+        btnActualizar = new JButton("Actualizar");
+        btnEliminar = new JButton("Eliminar");
+        btnListar = new JButton("Listar");
 
         botones.add(btnGuardar);
         botones.add(btnActualizar);
@@ -79,49 +93,47 @@ public class Ventana extends JFrame {
 
         add(botones, BorderLayout.SOUTH);
 
-        // procesos en la app
+        // EVENTOS
         btnGuardar.addActionListener(e -> guardar());
-        btnListar.addActionListener(e -> listar());
-        btnEliminar.addActionListener(e -> eliminar());
         btnActualizar.addActionListener(e -> actualizar());
+        btnEliminar.addActionListener(e -> eliminar());
+        btnListar.addActionListener(e -> listar());
 
-        // carga la lista de cargo y departamento para seleccionar en el formulario
         cargarCombos();
         listar();
 
-        // Sirve para editar o visualizar datos
-        tabla.getSelectionModel().addListSelectionListener(e -> {
-            int fila = tabla.getSelectedRow();
-
-            if (fila >= 0) {
-                txtNombre.setText(modelo.getValueAt(fila, 1).toString());
-                txtApellido.setText(modelo.getValueAt(fila, 2).toString());
-            }
-        });
+        // 🔐 ROLES UI
+        aplicarPermisos();
 
         setVisible(true);
     }
 
+    // 🔐 CONTROL DE ROLES
+    private void aplicarPermisos() {
+
+        if (usuarioLogueado.getRol().equals("docente")) {
+
+            btnGuardar.setEnabled(false);
+            btnActualizar.setEnabled(false);
+            btnEliminar.setEnabled(false);
+        }
+    }
+
+    // COMBOS
     private void cargarCombos() {
         try {
             Statement st = conn.createStatement();
 
             ResultSet rs = st.executeQuery("SELECT * FROM cargo");
             while (rs.next()) {
-                String nombre = rs.getString("nombre");
-                int id = rs.getInt("id");
-
-                comboCargo.addItem(nombre);
-                mapCargo.put(nombre, id);
+                comboCargo.addItem(rs.getString("nombre"));
+                mapCargo.put(rs.getString("nombre"), rs.getInt("id"));
             }
 
             rs = st.executeQuery("SELECT * FROM departamento");
             while (rs.next()) {
-                String nombre = rs.getString("nombre");
-                int id = rs.getInt("id");
-
-                comboDepartamento.addItem(nombre);
-                mapDepartamento.put(nombre, id);
+                comboDepartamento.addItem(rs.getString("nombre"));
+                mapDepartamento.put(rs.getString("nombre"), rs.getInt("id"));
             }
 
         } catch (Exception e) {
@@ -129,9 +141,11 @@ public class Ventana extends JFrame {
         }
     }
 
+    // CRUD
     private void guardar() {
         try {
             Funcionario f = new Funcionario();
+
             f.setNombre(txtNombre.getText());
             f.setApellido(txtApellido.getText());
             f.setCorreo(txtCorreo.getText());
@@ -140,7 +154,11 @@ public class Ventana extends JFrame {
             f.setIdCargo(mapCargo.get(comboCargo.getSelectedItem()));
             f.setIdDepartamento(mapDepartamento.get(comboDepartamento.getSelectedItem()));
 
+            f.setPassword(txtPassword.getText());
+            f.setRol(comboRol.getSelectedItem().toString());
+
             dao.insertar(f);
+
             JOptionPane.showMessageDialog(this, "Guardado");
             listar();
 
@@ -150,14 +168,16 @@ public class Ventana extends JFrame {
     }
 
     private void listar() {
+
         modelo.setRowCount(0);
+
         List<Funcionario> lista = dao.listar();
 
         for (Funcionario f : lista) {
             modelo.addRow(new Object[]{
-                f.getId(),
-                f.getNombre(),
-                f.getApellido()
+                    f.getId(),
+                    f.getNombre(),
+                    f.getApellido()
             });
         }
     }
@@ -168,6 +188,7 @@ public class Ventana extends JFrame {
             int id = (int) modelo.getValueAt(fila, 0);
 
             dao.eliminar(id);
+
             JOptionPane.showMessageDialog(this, "Eliminado");
             listar();
 
@@ -182,6 +203,7 @@ public class Ventana extends JFrame {
             int id = (int) modelo.getValueAt(fila, 0);
 
             Funcionario f = new Funcionario();
+
             f.setId(id);
             f.setNombre(txtNombre.getText());
             f.setApellido(txtApellido.getText());
@@ -191,7 +213,11 @@ public class Ventana extends JFrame {
             f.setIdCargo(mapCargo.get(comboCargo.getSelectedItem()));
             f.setIdDepartamento(mapDepartamento.get(comboDepartamento.getSelectedItem()));
 
+            f.setPassword(txtPassword.getText());
+            f.setRol(comboRol.getSelectedItem().toString());
+
             dao.actualizar(f);
+
             JOptionPane.showMessageDialog(this, "Actualizado");
             listar();
 

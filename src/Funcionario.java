@@ -8,6 +8,9 @@ public class Funcionario {
     private int idCargo;
     private int idDepartamento;
 
+    private String password;
+    private String rol;
+
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
 
@@ -28,4 +31,10 @@ public class Funcionario {
 
     public int getIdDepartamento() { return idDepartamento; }
     public void setIdDepartamento(int idDepartamento) { this.idDepartamento = idDepartamento; }
+
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
+
+    public String getRol() { return rol; }
+    public void setRol(String rol) { this.rol = rol; }
 }
